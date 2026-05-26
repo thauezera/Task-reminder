@@ -40,7 +40,14 @@ export const config = {
   wazzapDisableAiResponse: toBool(process.env.WAZZAP_DISABLE_AI_RESPONSE, true),
   notificationMessageTemplate:
     clean(process.env.NOTIFICATION_MESSAGE_TEMPLATE) ??
-    'Lembrete: a task "{taskTitle}" vence em 1 hora ({dueAtLocal}).',
+    [
+      'Lembrete interno para o vendedor: faltam 1 hora para a task.',
+      'Título: {taskTitle}',
+      'Descrição: {taskBody}',
+      'Vencimento: {dueAtLocal}',
+      'Contato: {contactId}',
+      'Responsável: {ownerName} ({ownerEmail})',
+    ].join('\n'),
   subaccountLocationId: clean(process.env.SUBACCOUNT_LOCATION_ID),
   logWebhookPayload: toBool(process.env.LOG_WEBHOOK_PAYLOAD, false),
 };

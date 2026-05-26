@@ -48,7 +48,7 @@ NOTIFICATION_MODE=ghl_api
 GHL_API_BASE_URL=https://services.leadconnectorhq.com
 GHL_API_VERSION=2023-02-21
 GHL_API_TOKEN=
-NOTIFICATION_MESSAGE_TEMPLATE=Lembrete: a task "{taskTitle}" vence em 1 hora ({dueAtLocal}).
+NOTIFICATION_MESSAGE_TEMPLATE=Lembrete interno para o vendedor: faltam 1 hora para a task.\nTítulo: {taskTitle}\nDescrição: {taskBody}\nVencimento: {dueAtLocal}\nContato: {contactId}\nResponsável: {ownerName} ({ownerEmail})
 
 WAZZAP_API_URL=https://api21.wazzap.ai/api/wazzap/send-message
 WAZZAP_API_KEY=
@@ -92,6 +92,7 @@ Se não vier `taskId`, o worker cria um ID estável de fallback para conseguir a
 - Defina `GHL_API_TOKEN` com token da subconta.
 - O worker envia `POST /conversations/messages` com `type=InternalComment`.
 - O worker tenta resolver o dono por `location + email/phone/name` para inserir menção (`mentions`).
+- Você pode personalizar o texto com placeholders: `{taskTitle}`, `{taskBody}`, `{dueAtLocal}`, `{dueAtUtc}`, `{contactId}`, `{contactPhone}`, `{ownerName}`, `{ownerEmail}`, `{ownerPhone}`, `{locationId}`, `{taskId}`.
 
 ### 3) Notificação via Wazzap API (opcional)
 

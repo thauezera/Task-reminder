@@ -16,11 +16,22 @@ function formatDueLocal(iso, timezone) {
 
 function renderTemplate(template, reminder, config) {
   const dueAtLocal = formatDueLocal(reminder.due_at_utc, config.timezone);
+  const safeTaskBody = reminder.task_body ? String(reminder.task_body).trim() : 'Sem descrição';
+  const safeOwnerName = reminder.owner_name ? String(reminder.owner_name).trim() : 'Sem responsável';
+  const safeOwnerEmail = reminder.owner_email ? String(reminder.owner_email).trim() : 'sem-email';
+  const safeOwnerPhone = reminder.owner_phone ? String(reminder.owner_phone).trim() : 'sem-telefone';
+  const safeContactPhone = reminder.contact_phone ? String(reminder.contact_phone).trim() : 'sem-telefone';
   const replacements = {
     taskTitle: reminder.task_title ?? 'Sem título',
+    taskBody: safeTaskBody,
     dueAtUtc: reminder.due_at_utc,
     dueAtLocal,
     contactId: reminder.contact_id ?? '',
+    contactPhone: safeContactPhone,
+    ownerName: safeOwnerName,
+    ownerEmail: safeOwnerEmail,
+    ownerPhone: safeOwnerPhone,
+    locationId: reminder.location_id ?? '',
     taskId: reminder.task_id,
   };
 
