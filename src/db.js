@@ -57,6 +57,11 @@ const insertEventStmt = db.prepare(`
   VALUES (?, ?)
 `);
 
+const purgeWebhookEventsStmt = db.prepare(`
+  DELETE FROM webhook_events
+  WHERE received_at_utc < ?
+`);
+
 const upsertReminderStmt = db.prepare(`
   INSERT INTO reminders (
     task_id, location_id, contact_id, assigned_to,
@@ -85,8 +90,16 @@ const upsertReminderStmt = db.prepare(`
     due_at_utc = excluded.due_at_utc,
     remind_at_utc = excluded.remind_at_utc,
     status = CASE WHEN reminders.status = 'sent' THEN reminders.status ELSE 'scheduled' END,
-    attempts = CASE WHEN reminders.status = 'sent' THEN reminders.attempts ELSE 0 END,
-    next_attempt_at_utc = CASE WHEN reminders.status = 'sent' THEN reminders.next_attempt_at_utc ELSE excluded.next_attempt_at_utc END,
+    attempts = CASE
+      WHEN reminders.status = 'sent' THEN reminders.attempts
+      WHEN reminders.status = 'scheduled' AND reminders.attempts > 0 THEN reminders.attempts
+      ELSE 0
+    END,
+    next_attempt_at_utc = CASE
+      WHEN reminders.status = 'sent' THEN reminders.next_attempt_at_utc
+      WHEN reminders.status = 'scheduled' AND reminders.attempts > 0 THEN reminders.next_attempt_at_utc
+      ELSE excluded.next_attempt_at_utc
+    END,
     last_error = NULL,
     cancelled_at_utc = NULL,
     updated_at_utc = excluded.updated_at_utc
@@ -195,4 +208,28 @@ export function markReminderError(taskId, message, shouldFail, delaySeconds) {
 
 export function getReminder(taskId) {
   return getReminderStmt.get(taskId);
+}
+
+export function purgeOldWebhookEvents(ttlDays = 7) {
+  const cutoff = new Date(Date.now() - ttlDays * 24 * 60 * 60 * 1000).toISOString();
+  const result = purgeWebhookEventsStmt.run(cutoff);
+  return result.changes;
+}
+
+export function startWebhookEventsPurgeJob({ ttlDays = 7, intervalMs = 60 * 60 * 1000, logger }) {
+  const run = () => {
+    try {
+      const changes = purgeOldWebhookEvents(ttlDays);
+      if (changes > 0) {
+        logger?.info({ changes, ttlDays }, 'Purge de webhook_events executado');
+      }
+    } catch (error) {
+      logger?.error({ error }, 'Falha no purge de webhook_events');
+    }
+  };
+
+  const timer = setInterval(run, intervalMs);
+  run();
+
+  return () => clearInterval(timer);
 }

@@ -1,4 +1,5 @@
 import { createGhlClient } from './ghl-client.js';
+import { fetchWithTimeout } from './http.js';
 import { logger } from './logger.js';
 import { sendWazzapMessage } from './wazzap-client.js';
 
@@ -68,11 +69,15 @@ async function sendViaWorkflowWebhook(reminder, config) {
     headers.authorization = `Bearer ${config.notificationWebhookBearerToken}`;
   }
 
-  const response = await fetch(config.notificationWebhookUrl, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  });
+  const response = await fetchWithTimeout(
+    config.notificationWebhookUrl,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    },
+    config.fetchTimeoutMs
+  );
 
   if (!response.ok) {
     const body = await response.text();

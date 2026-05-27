@@ -1,7 +1,31 @@
 import pino from 'pino';
+import { config } from './config.js';
 
 export const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
+  level: config.logLevel,
+  redact: {
+    paths: [
+      'req.body',
+      'body',
+      'payload',
+      '*.payload',
+      'payload.ownerEmail',
+      'payload.ownerPhone',
+      'payload.contactPhone',
+      'payload.user.email',
+      'payload.user.phone',
+      'context.owner.email',
+      'context.owner.phone',
+      '*.ownerEmail',
+      '*.ownerPhone',
+      '*.contactPhone',
+      'ghlApiToken',
+      'wazzapApiKey',
+      'config.ghlApiToken',
+      'config.wazzapApiKey',
+    ],
+    censor: '[Redacted]',
+  },
   transport:
     process.env.NODE_ENV === 'production'
       ? undefined

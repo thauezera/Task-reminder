@@ -24,31 +24,55 @@ function buildFallbackTaskId(event) {
   return `fallback-${hash}`;
 }
 
+function safeEqual(expected, received) {
+  if (typeof expected !== 'string' || typeof received !== 'string') {
+    return false;
+  }
+
+  const left = Buffer.from(expected, 'utf8');
+  const right = Buffer.from(received, 'utf8');
+
+  if (left.length !== right.length) {
+    const leftHash = crypto.createHash('sha256').update(left).digest();
+    const rightHash = crypto.createHash('sha256').update(right).digest();
+    crypto.timingSafeEqual(leftHash, rightHash);
+    return false;
+  }
+
+  return crypto.timingSafeEqual(left, right);
+}
+
 export function assertWebhookAuth(req, config) {
   const expectedSecret = config.webhookSharedSecret;
   const expectedBearer = config.webhookBearerToken;
 
   if (!expectedSecret && !expectedBearer) {
-    return true;
+    return config.allowUnauthenticatedWebhook === true;
   }
 
   const headerSecret = req.get('x-webhook-secret');
-  if (expectedSecret && headerSecret === expectedSecret) {
+  if (expectedSecret && safeEqual(expectedSecret, headerSecret)) {
     return true;
   }
 
   const auth = req.get('authorization') || '';
   const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : undefined;
-  if (expectedBearer && token === expectedBearer) {
+  if (expectedBearer && safeEqual(expectedBearer, token)) {
     return true;
   }
 
   return false;
 }
 
-export function fingerprintPayload(payload) {
-  const json = JSON.stringify(payload);
-  return crypto.createHash('sha256').update(json).digest('hex');
+export function fingerprintPayload({ type, taskId, dueDate, contactId }) {
+  const canonical = [
+    `type=${type ?? ''}`,
+    `taskId=${taskId ?? ''}`,
+    `dueDate=${dueDate ?? ''}`,
+    `contactId=${contactId ?? ''}`,
+  ].join('|');
+
+  return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
 export function parseGhlTaskEvent(payload) {

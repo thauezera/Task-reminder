@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import pinoHttp from 'pino-http';
 import { cancelReminder, isDuplicateEvent, upsertReminder } from './db.js';
 import { logger } from './logger.js';
@@ -14,6 +15,13 @@ const TASK_CANCEL_EVENTS = new Set(['TaskComplete', 'TaskDelete', 'task.complete
 
 export function createServer(config) {
   const app = express();
+  const webhookLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: config.webhookRateLimitPerMinute,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+  });
+
   app.use(express.json({ limit: '1mb' }));
   app.use(pinoHttp({ logger }));
 
@@ -21,7 +29,7 @@ export function createServer(config) {
     res.status(200).json({ ok: true, service: 'ghl-task-reminder-worker' });
   });
 
-  app.post('/webhooks/ghl/tasks', (req, res) => {
+  app.post('/webhooks/ghl/tasks', webhookLimiter, (req, res) => {
     try {
       if (!assertWebhookAuth(req, config)) {
         return res.status(401).json({ ok: false, message: 'Unauthorized webhook' });
@@ -31,17 +39,23 @@ export function createServer(config) {
       if (config.logWebhookPayload) {
         logger.info({ payload }, 'Payload bruto recebido do webhook');
       }
-      const fingerprint = fingerprintPayload(payload);
-      const duplicated = isDuplicateEvent(fingerprint);
-      if (duplicated) {
-        return res.status(200).json({ ok: true, duplicated: true });
-      }
 
       const event = parseGhlTaskEvent(payload);
       const hasSchedulableDueDate = Boolean(event.dueAt);
 
       if (TASK_CREATE_EVENTS.has(event.type) || hasSchedulableDueDate) {
         const reminder = toReminderRecord(event);
+        const fingerprint = fingerprintPayload({
+          type: event.type ?? 'implicit.upsert',
+          taskId: reminder.taskId,
+          dueDate: reminder.dueAtUtc,
+          contactId: reminder.contactId,
+        });
+        const duplicated = isDuplicateEvent(fingerprint);
+        if (duplicated) {
+          return res.status(200).json({ ok: true, duplicated: true });
+        }
+
         upsertReminder(reminder);
         logger.info(
           {

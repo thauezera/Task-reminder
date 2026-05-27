@@ -1,10 +1,16 @@
 import { config } from './config.js';
+import { startWebhookEventsPurgeJob } from './db.js';
 import { logger } from './logger.js';
 import { startScheduler } from './scheduler.js';
 import { createServer } from './server.js';
 
 const app = createServer(config);
-const stopScheduler = startScheduler(config);
+const scheduler = startScheduler(config);
+const stopWebhookPurge = startWebhookEventsPurgeJob({
+  ttlDays: config.webhookEventsTtlDays,
+  intervalMs: config.webhookEventsPurgeIntervalMs,
+  logger,
+});
 
 const server = app.listen(config.port, () => {
   logger.info(
@@ -18,9 +24,23 @@ const server = app.listen(config.port, () => {
   );
 });
 
-const shutdown = (signal) => {
+let isShuttingDown = false;
+
+const shutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   logger.info({ signal }, 'Encerrando worker');
-  stopScheduler();
+
+  scheduler.stop();
+  stopWebhookPurge();
+
+  try {
+    await scheduler.waitForIdle();
+  } catch (error) {
+    logger.error({ error }, 'Erro aguardando scheduler finalizar');
+  }
+
   server.close(() => {
     logger.info('HTTP server finalizado');
     process.exit(0);
@@ -32,5 +52,9 @@ const shutdown = (signal) => {
   }, 8000).unref();
 };
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => {
+  shutdown('SIGINT');
+});
+process.on('SIGTERM', () => {
+  shutdown('SIGTERM');
+});

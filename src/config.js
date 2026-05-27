@@ -21,13 +21,17 @@ const toBool = (value, fallback = false) => {
 
 export const config = {
   port: toInt(process.env.PORT, 8080),
+  logLevel: clean(process.env.LOG_LEVEL) ?? 'info',
   timezone: clean(process.env.TIMEZONE) ?? 'UTC',
   dbPath: clean(process.env.DB_PATH) ?? './data/reminders.db',
+  fetchTimeoutMs: Math.max(1000, toInt(process.env.FETCH_TIMEOUT_MS, 15000)),
   scanIntervalSeconds: Math.max(5, toInt(process.env.SCAN_INTERVAL_SECONDS, 30)),
   maxRetryAttempts: Math.max(1, toInt(process.env.MAX_RETRY_ATTEMPTS, 8)),
   retryBaseSeconds: Math.max(10, toInt(process.env.RETRY_BASE_SECONDS, 30)),
   webhookSharedSecret: clean(process.env.WEBHOOK_SHARED_SECRET),
   webhookBearerToken: clean(process.env.WEBHOOK_BEARER_TOKEN),
+  allowUnauthenticatedWebhook: toBool(process.env.ALLOW_UNAUTHENTICATED_WEBHOOK, false),
+  webhookRateLimitPerMinute: Math.max(1, toInt(process.env.WEBHOOK_RATE_LIMIT_PER_MINUTE, 60)),
   notificationMode: clean(process.env.NOTIFICATION_MODE) ?? 'ghl_api',
   notificationWebhookUrl: clean(process.env.NOTIFICATION_WEBHOOK_URL),
   notificationWebhookBearerToken: clean(process.env.NOTIFICATION_WEBHOOK_BEARER_TOKEN),
@@ -50,6 +54,11 @@ export const config = {
     ].join('\n'),
   subaccountLocationId: clean(process.env.SUBACCOUNT_LOCATION_ID),
   logWebhookPayload: toBool(process.env.LOG_WEBHOOK_PAYLOAD, false),
+  webhookEventsTtlDays: Math.max(1, toInt(process.env.WEBHOOK_EVENTS_TTL_DAYS, 7)),
+  webhookEventsPurgeIntervalMs: Math.max(
+    60 * 1000,
+    toInt(process.env.WEBHOOK_EVENTS_PURGE_INTERVAL_MS, 60 * 60 * 1000)
+  ),
 };
 
 const validNotificationModes = new Set(['ghl_api', 'workflow_webhook', 'wazzap_api']);

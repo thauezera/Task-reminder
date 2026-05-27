@@ -1,4 +1,5 @@
 import { logger } from './logger.js';
+import { fetchWithTimeout } from './http.js';
 
 function normalizePhoneForWazzap(phone) {
   if (!phone) return null;
@@ -15,19 +16,23 @@ export async function sendWazzapMessage({ config, toPhone, message }) {
     throw new Error('Telefone do destinatário inválido para Wazzap API.');
   }
 
-  const response = await fetch(config.wazzapApiUrl, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${config.wazzapApiKey}`,
-      'content-type': 'application/json',
-      accept: 'application/json',
+  const response = await fetchWithTimeout(
+    config.wazzapApiUrl,
+    {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${config.wazzapApiKey}`,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        phoneNumber,
+        message,
+        disableAiResponse: config.wazzapDisableAiResponse,
+      }),
     },
-    body: JSON.stringify({
-      phoneNumber,
-      message,
-      disableAiResponse: config.wazzapDisableAiResponse,
-    }),
-  });
+    config.fetchTimeoutMs
+  );
 
   const body = await response.text();
   if (!response.ok) {

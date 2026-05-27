@@ -36,13 +36,20 @@ Edite `.env`:
 
 ```env
 PORT=8080
+LOG_LEVEL=info
+TIMEZONE=America/Sao_Paulo
 DB_PATH=./data/reminders.db
+FETCH_TIMEOUT_MS=15000
 SCAN_INTERVAL_SECONDS=30
 MAX_RETRY_ATTEMPTS=8
 RETRY_BASE_SECONDS=30
 
 WEBHOOK_SHARED_SECRET=
 WEBHOOK_BEARER_TOKEN=
+ALLOW_UNAUTHENTICATED_WEBHOOK=false
+WEBHOOK_RATE_LIMIT_PER_MINUTE=60
+WEBHOOK_EVENTS_TTL_DAYS=7
+WEBHOOK_EVENTS_PURGE_INTERVAL_MS=3600000
 
 NOTIFICATION_MODE=ghl_api
 GHL_API_BASE_URL=https://services.leadconnectorhq.com
@@ -57,6 +64,7 @@ WAZZAP_DISABLE_AI_RESPONSE=true
 NOTIFICATION_WEBHOOK_URL=
 NOTIFICATION_WEBHOOK_BEARER_TOKEN=
 SUBACCOUNT_LOCATION_ID=
+LOG_WEBHOOK_PAYLOAD=false
 ```
 
 ## Configuração no GHL
@@ -93,6 +101,12 @@ Se não vier `taskId`, o worker cria um ID estável de fallback para conseguir a
 - O worker envia `POST /conversations/messages` com `type=InternalComment`.
 - O worker tenta resolver o dono por `location + email/phone/name` para inserir menção (`mentions`).
 - Você pode personalizar o texto com placeholders: `{taskTitle}`, `{taskBody}`, `{dueAtLocal}`, `{dueAtUtc}`, `{contactId}`, `{contactPhone}`, `{ownerName}`, `{ownerEmail}`, `{ownerPhone}`, `{locationId}`, `{taskId}`.
+
+### Segurança e proteção de endpoint
+
+- O endpoint `/webhooks/ghl/tasks` usa rate limit de `60 req/min` por IP (configurável em `WEBHOOK_RATE_LIMIT_PER_MINUTE`).
+- O endpoint falha fechado sem autenticação por padrão. Se `WEBHOOK_SHARED_SECRET` e `WEBHOOK_BEARER_TOKEN` estiverem vazios, só aceita requisição quando `ALLOW_UNAUTHENTICATED_WEBHOOK=true`.
+- O worker limpa fingerprints antigos de idempotência (`webhook_events`) por padrão a cada 1 hora (`WEBHOOK_EVENTS_PURGE_INTERVAL_MS`) com retenção de 7 dias (`WEBHOOK_EVENTS_TTL_DAYS`).
 
 ### 3) Notificação via Wazzap API (opcional)
 

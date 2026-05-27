@@ -2,13 +2,14 @@ import { getDueReminders, markReminderError, markReminderSent } from './db.js';
 import { logger } from './logger.js';
 import { sendInternalNotification } from './notifier.js';
 
-function backoffSeconds(attempt, baseSeconds) {
+export function backoffSeconds(attempt, baseSeconds) {
   const raw = baseSeconds * 2 ** Math.max(0, attempt - 1);
   return Math.min(raw, 3600);
 }
 
 export function startScheduler(config) {
   let running = false;
+  let inFlight = Promise.resolve();
 
   const tick = async () => {
     if (running) return;
@@ -47,15 +48,28 @@ export function startScheduler(config) {
     }
   };
 
-  const interval = setInterval(() => {
-    tick().catch((error) => {
+  const runTick = () => {
+    inFlight = tick().catch((error) => {
       logger.error({ error }, 'Erro não tratado no scheduler');
     });
+    return inFlight;
+  };
+
+  const interval = setInterval(() => {
+    runTick();
   }, config.scanIntervalSeconds * 1000);
 
-  tick().catch((error) => {
-    logger.error({ error }, 'Erro no primeiro ciclo do scheduler');
-  });
+  runTick();
 
-  return () => clearInterval(interval);
+  return {
+    stop() {
+      clearInterval(interval);
+    },
+    getInFlight() {
+      return inFlight;
+    },
+    async waitForIdle() {
+      await inFlight;
+    },
+  };
 }
